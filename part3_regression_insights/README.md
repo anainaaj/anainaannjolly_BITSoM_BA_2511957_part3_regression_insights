@@ -1,171 +1,187 @@
 # PART 3: Regression- Based Business Insights And Model Interpretation
+
 ---
 
-## Business Problem Summary
+## 1. Business Problem Summary
 
-The leadership team of a retail chain wants to understand **what factors are driving monthly sales performance** across stores. They are considering:
+The leadership team of a retail chain wants to understand **what factors are driving monthly sales performance** across their stores. They are considering business actions such as:
 - Increasing marketing spend
 - Improving inventory availability
 - Changing discounting strategy
 - Reallocating staff
 - Prioritising certain store formats or regions
 
-This analysis uses **linear regression** to identify which factors are most strongly associated with monthly sales and provide evidence-based business recommendations.
+This analysis uses **linear regression** to identify which factors are most strongly associated with monthly sales and provide an evidence-based business recommendation to leadership.
 
 ---
 
-## Dataset Description
+## 2. Dataset Description
 
 | Property | Detail |
 |----------|--------|
-| **File** | `business_regression_data.xlsx` |
-| **Sheet** | `store_performance` |
-| **Rows** | 320 records (50 stores × 4 months: Jan–Apr 2025) |
-| **Columns** | 14 variables |
+| **Source File** | `business_regression_data.xlsx` |
+| **Records** | 320 (50 stores × 4 months: Jan–Apr 2025) |
+| **Total Variables** | 14 |
 
-### Variables
+### Data Cleaning (Cleaned Data sheet)
+A separate **Cleaned Data** sheet was created from the original - the original was never modified. The following cleaning steps were applied:
 
-| Variable | Type | Role |
-|----------|------|------|
-| `store_id` | Categorical (ID) | Identifier — not used in regression |
-| `month` | Date | Identifier — not used in regression |
-| `region` | Categorical (4 levels: East, North, South, West) | Independent — converted to dummies |
-| `store_type` | Categorical (4 levels: Airport, High Street, Mall, Residential) | Independent — converted to dummies |
-| `marketing_spend` | Numerical (£) | Independent variable |
-| `footfall` | Numerical (count) | Independent variable |
-| `avg_discount_pct` | Numerical (%) | Independent variable |
-| `staff_count` | Numerical (count) | Available but not selected as primary predictor |
-| `inventory_availability_pct` | Numerical (%) | Independent variable |
-| `competitor_distance_km` | Numerical (km) | Available; 6 missing values imputed |
-| `holiday_flag` | Binary (0/1) | Available but not selected as primary predictor |
-| `customer_rating` | Numerical (1–5) | Independent variable; 8 missing values imputed |
-| **`monthly_sales`** | **Numerical (£)** | **Dependent variable (Y)** |
-| `monthly_profit` | Numerical (£) | Not used (outcome of sales; would cause data leakage) |
-
-### Data Quality Issues Addressed
-- `customer_rating`: 8 missing values → imputed with column median (3.8)
-- `competitor_distance_km`: 6 missing values → imputed with column median (~4.0 km)
-- `monthly_profit`: Excluded (it is a *result* of sales, not a driver)
-- `store_id` and `month`: Excluded (identifiers, not predictors)
+| Issue | Column | Action |
+|-------|--------|--------|
+| 8 missing values | `customer_rating` | Imputed with column median (3.8) |
+| 6 missing values | `competitor_distance_km` | Imputed with column median (~4.0 km) |
+| Date formatting | `month` | Formatted as YYYY-MM-DD |
+| Excluded from model | `monthly_profit` | Derived from sales - would cause data leakage |
+| Excluded from model | `store_id`, `month` | Identifiers, not predictors |
 
 ---
 
-## Dependent Variable
+## 3. Dependent and Independent Variables
 
-**`monthly_sales`** — Total monthly revenue (£) for each store-month combination.
+### Dependent Variable (Y)
+| Variable | Type | Description |
+|----------|------|-------------|
+| `monthly_sales` | Numerical (£) | Total monthly revenue per store ( what we are trying to predict and explain) |
 
-Range: £400,832 – £946,834 | Mean: £680,629 | Std Dev: £103,772
-
----
-
-## Independent Variables (Predictors Used)
-
-| Variable | Type | Justification |
-|----------|------|---------------|
-| `footfall` | Numerical | Strongest single predictor (R²=0.74 alone) |
-| `marketing_spend` | Numerical | Positive, significant; relevant for investment decisions |
-| `inventory_availability_pct` | Numerical | Significant; directly actionable |
-| `avg_discount_pct` | Numerical | Included; turned out NOT statistically significant |
-| `customer_rating` | Numerical | Significant in full model; relevant for experience strategy |
-| `store_type` (dummies) | Categorical → 3 dummies | Airport, High Street, Mall vs reference: Residential |
-| `region` (dummies) | Categorical → 3 dummies | North, South, West vs reference: East |
+### Independent Variables (Predictors Used)
+| Variable | Type | Notes |
+|----------|------|-------|
+| `footfall` | Numerical | Number of customers visiting the store per month |
+| `marketing_spend` | Numerical (£) | Monthly marketing expenditure per store |
+| `inventory_availability_pct` | Numerical (%) | Percentage of inventory in stock and available |
+| `avg_discount_pct` | Numerical (%) | Average discount offered - included but turned out not significant |
+| `customer_rating` | Numerical (1–5) | Customer satisfaction rating |
+| `store_type` | Categorical → dummy variables | Airport, High Street, Mall (reference: Residential) |
+| `region` | Categorical → dummy variables | North, South, West (reference: East) |
 
 ### Variables Excluded
 | Variable | Reason |
 |----------|--------|
-| `monthly_profit` | Data leakage — it is derived from monthly_sales |
-| `store_id` | Identifier, not a feature |
-| `month` | Only 4 time points; limited time series relevance |
-| `staff_count` | Correlated with store size/footfall; deprioritised to avoid multicollinearity |
-| `holiday_flag` | Binary with limited range across 4 months; modest impact |
-| `competitor_distance_km` | Moderate predictor but not statistically significant in full model context |
+| `monthly_profit` | Data leakage : it is calculated from monthly_sales |
+| `store_id` | Identifier only |
+| `month` | Only 4 time points - insufficient for time modelling |
+| `staff_count` | Correlated with store size; deprioritised |
+| `holiday_flag` | Limited variation across 4-month window |
+| `competitor_distance_km` | Not significant in full model context |
 
 ---
 
-## Regression Approach
+## 4. Regression Approach
 
-### Models Built
-1. **Model 1 (Simple)**: `monthly_sales ~ footfall`
-2. **Model 2 (Simple)**: `monthly_sales ~ marketing_spend`
-3. **Model 3 (Simple)**: `monthly_sales ~ customer_rating`
-4. **Model 4 (Multiple)**: `monthly_sales ~ footfall + marketing_spend + inventory_availability_pct + avg_discount_pct + customer_rating + store_type dummies + region dummies`
+Three models were built using Excel's Data Analysis ToolPak:
 
-All models use **Ordinary Least Squares (OLS)** linear regression.
+| Model | Type | Predictor(s) |
+|-------|------|-------------|
+| Model 1 | Simple Regression | `footfall` only |
+| Model 2 | Simple Regression | `marketing_spend` only |
+| Model 3 | Multiple Regression | All key numerical predictors + dummy variables |
 
----
 
-## Dummy Variable Approach
 
-Two categorical variables were converted to dummy variables:
-
-### Store Type (Reference: Residential)
-Three dummies created: `store_Airport`, `store_High Street`, `store_Mall`
-Residential is the **reference category** (omitted). All coefficients represent the difference from a Residential store.
-
-### Region (Reference: East)
-Three dummies created: `region_North`, `region_South`, `region_West`
-East is the **reference category** (omitted). All coefficients represent the difference from an East-region store.
-
-**Why these reference categories?** Residential is the most common store format; East is alphabetically first. Both are reasonable reference points for comparison.
+Each model uses `monthly_sales` as the dependent variable. Models are evaluated on R-squared, adjusted R-squared, coefficient p-values, and business interpretability.
 
 ---
 
-## Model Comparison Summary
+## 5. Dummy Variable Approach
 
-| Model | Predictors | R-Squared | Adj R² | Final Selection? |
-|-------|-----------|-----------|---------|------------------|
-| Model 1 (Simple) | footfall | 0.7363 | 0.7355 | No |
-| Model 2 (Simple) | marketing_spend | 0.1672 | 0.1645 | No |
-| Model 3 (Simple) | customer_rating | 0.0007 | -0.0024 | No |
-| **Model 4 (Multiple)** | All key predictors + dummies | **0.8321** | **0.8261** | **✓ YES** |
+Two categorical variables were converted into dummy variables for use in regression:
+
+### Store Type (4 categories → 3 dummies)
+**Reference Category: Residential** (omitted)
+
+| Dummy Variable | Value = 1 when… |
+|---------------|-----------------|
+| `store_Airport` | Store is an Airport store |
+| `store_High Street` | Store is a High Street store |
+| `store_Mall` | Store is a Mall store |
+
+### Region (4 categories → 3 dummies)
+**Reference Category: East** (omitted)
+
+| Dummy Variable | Value = 1 when… |
+|---------------|-----------------|
+| `region_North` | Store is in the North region |
+| `region_South` | Store is in the South region |
+| `region_West` | Store is in the West region |
+
+Including all categories creates perfect multicollinearity (the "dummy variable trap"). The dropped (reference) category is represented by the intercept. All dummy coefficients express the *difference* from the reference category, holding all other variables constant.
 
 ---
 
-## Final Model Selected
+## 6. Model Comparison Summary
 
-**Model 4: Multiple Regression**
+| Model | Predictors | R-Squared | Adj R² | Significant Variables | Selected? |
+|-------|-----------|-----------|--------|-----------------------|-----------|
+| Model 1 (Simple) | footfall | 0.7363 | 0.7355 | footfall (p<0.001) | No |
+| Model 2 (Simple) | marketing_spend | 0.1672 | 0.1645 | marketing_spend (p<0.001) | No |
+| **Model 3 (Multiple)** | footfall, marketing_spend, inventory_avail, avg_discount, customer_rating + 6 dummies | **0.8321** | **0.8261** | 9 of 11 predictors | **Yes** |
+
+**Not significant in Model 3:** `avg_discount_pct` (p=0.21) and `region_North` (p=0.38) - retained in the model but should not be over-interpreted.
+
+---
+
+## 7. Final Model Selected
+
+**Model 4 — Multiple Regression**
 
 ```
-Monthly Sales = £49,913 + £34.00×Footfall + £1.20×Marketing Spend
-              + £3,002×Inventory Availability% − £45,709×Avg Discount%
-              + £13,627×Customer Rating
-              + £41,880×(Airport) + £18,093×(High Street) + £29,086×(Mall)
-              + £6,185×(North) + £18,685×(South) + £18,111×(West)
+Monthly Sales = £49,913
+    + £34.00  × Footfall
+    + £1.20   × Marketing Spend (£)
+    + £3,002  × Inventory Availability (%)
+    − £45,709 × Avg Discount (%)          [not significant]
+    + £13,627 × Customer Rating
+    + £41,880 × store_Airport
+    + £18,093 × store_High Street
+    + £29,086 × store_Mall
+    + £6,185  × region_North              [not significant]
+    + £18,685 × region_South
+    + £18,111 × region_West
 ```
 
-R² = 0.8321 | Adj R² = 0.8261 | F-stat = 138.6 (p < 0.001)
+**R² = 0.8321 | Adjusted R² = 0.8261 | F-statistic = 138.6 (p < 0.001)**
 
-Statistically insignificant variables (p > 0.05): `avg_discount_pct`, `region_North`
+**Why Model 3?**
+- Highest explanatory power at 83.2% of sales variation
+- 9 out of 11 predictors are statistically significant
+- Captures footfall, marketing, inventory, customer experience, store format and region in one framework
+- Each coefficient translates directly into a business action leadership can prioritise
 
 ---
 
-## Business Recommendation
+## 8. Business Recommendation
 
 | Priority | Action | Estimated Impact |
 |----------|--------|-----------------|
-| 1 | Increase footfall at low-traffic stores | ~£34,000 per +1,000 monthly visitors |
-| 2 | Improve inventory availability to 90%+ | ~£3,002/month per 1% improvement |
-| 3 | Expand Airport/Mall format stores | £29K–£42K structural monthly advantage |
-| 4 | Raise customer ratings at sub-3.5 stores | ~£13,627/month per 1-star improvement |
-| 5 | Maintain (not maximise) marketing spend | £1.20 return per £1 — modest ROI |
-| 6 | Do not rely on discounting as growth lever | Not statistically significant in this data |
+| **1** | Drive footfall at low-traffic stores | ~£34,000 per +1,000 monthly visitors |
+| **2** | Improve inventory availability to 90%+ | ~£3,002/month per 1% improvement |
+| **3** | Expand Airport and Mall format stores | £29,000–£42,000 structural monthly advantage vs Residential |
+| **4** | Improve customer ratings at stores below 3.5 stars | ~£13,627/month per 1-star improvement |
+| **5** | Maintain (not dramatically increase) marketing spend | £1.20 return per £1 — positive but modest ROI |
+| **6** | Do not rely on discounting as a primary growth lever | Statistically insignificant in this dataset |
+
+**Key finding:** Footfall is the dominant driver of monthly sales by a significant margin. Leadership's highest-ROI investment is anything that drives more customers through the door - location strategy, local events, accessibility improvements, and loyalty programmes.
 
 ---
 
-## Assumptions and Limitations
+## 9. Assumptions and Limitations
 
-### OLS Regression Assumptions
-- **Linearity**: Relationships assumed to be linear — may not hold for discounting or ratings at extremes
-- **Independence**: Store observations across months assumed to be independent (time effects not modelled)
-- **Homoscedasticity**: Variance of residuals assumed to be constant across predicted values
-- **Normality of residuals**: Assumed approximately normal
+### Regression Assumptions Made
+- Relationships between predictors and sales are approximately **linear**
+- Observations across stores and months are treated as **independent**
+- Residuals are assumed to be approximately **normally distributed**
+- **Constant variance** of residuals across the range of predicted values
 
 ### Key Limitations
-1. **4-month window**: Seasonal patterns beyond Q1 2025 are not captured
-2. **50 stores**: A larger sample would increase confidence in dummy variable estimates
-3. **Missing variables**: Staff quality, store age, car park, local demographics not included
-4. **Correlation ≠ Causation**: All findings represent associations, not proven causal effects
-5. **Large residuals for outliers**: Individual store predictions can be off by £90K–£160K for unusual stores
+| Limitation | Detail |
+|------------|--------|
+| Short time window | Only 4 months of data - full seasonality not captured |
+| Sample size | 50 stores - adequate but a larger sample would improve reliability of dummy variable estimates |
+| Missing variables | Staff quality, store age, local demographics, and competitor behaviour are not in the dataset |
+| Correlation ≠ causation | All findings are associations - regression cannot prove that changing a variable *causes* a change in sales |
+| Reverse causality risk | High-performing stores may receive larger marketing budgets, making the marketing coefficient upwardly biased |
+| Outlier stores | Individual store predictions can be off by £90K–£160K for outlier stores - the model is better suited to portfolio-level insights than precise store-level forecasting |
+| Insignificant variables | `avg_discount_pct` and `region_North` were not statistically significant — do not use these to draw business conclusions |
 
 ---
 
